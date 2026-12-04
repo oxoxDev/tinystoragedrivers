@@ -103,7 +103,7 @@ fn restrict_to_owner(path: &Path) -> Result<()> {
     for suffix in ["", "-wal", "-shm"] {
         let mut file = path.as_os_str().to_owned();
         file.push(suffix);
-        let mode = match std::fs::metadata(&file) {
+        let mode = match std::fs::symlink_metadata(&file) {
             Ok(metadata) if metadata.is_file() => metadata.permissions().mode(),
             Ok(_) => continue,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
@@ -146,6 +146,8 @@ impl Db {
                 if requested_identity == Some(db.identity)
                     || (requested_identity.is_none() && file_identity(&path) == Some(db.identity))
                 {
+                    drop(open);
+                    restrict_to_owner(&path)?;
                     return Ok(db);
                 }
                 #[cfg(unix)]
