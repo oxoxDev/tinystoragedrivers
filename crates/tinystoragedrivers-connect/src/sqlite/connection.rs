@@ -83,6 +83,39 @@ fn normalize(path: &Path) -> Result<PathBuf> {
     Ok(joined.canonicalize().unwrap_or(joined))
 }
 
+/// Create the database file owner-only and remove other users' access from an
+/// existing database file and its WAL sidecars.
+#[cfg(unix)]
+fn restrict_to_owner(path: &Path) -> Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    let created = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path);
+    match created {
+        Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
+            return Err(io_error("cannot create the sqlite database")(error));
+        }
+        _ => {}
+    }
+    for suffix in ["", "-wal", "-shm"] {
+        let mut file = path.as_os_str().to_owned();
+        file.push(suffix);
+        let mode = match std::fs::metadata(&file) {
+            Ok(metadata) => metadata.permissions().mode(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(io_error("cannot inspect the sqlite database")(error)),
+        };
+        if mode & 0o007 != 0 {
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode & 0o700))
+                .map_err(io_error("cannot restrict the sqlite database permissions"))?;
+        }
+    }
+    Ok(())
+}
+
 /// Map a filesystem failure while preparing the database location.
 fn io_error(what: &'static str) -> impl FnOnce(std::io::Error) -> StorageError {
     move |error| StorageError::backend(what).with_source(error)
@@ -139,6 +172,8 @@ impl Db {
                 return Ok(db);
             }
 
+            #[cfg(unix)]
+            restrict_to_owner(&path)?;
             let conn = Connection::open(&path).map_err(during("open"))?;
             conn.busy_timeout(BUSY_TIMEOUT).map_err(during("open"))?;
             // Must come before anything else touches a new file: the setting is
