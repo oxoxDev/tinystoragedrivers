@@ -104,7 +104,8 @@ fn restrict_to_owner(path: &Path) -> Result<()> {
         let mut file = path.as_os_str().to_owned();
         file.push(suffix);
         let mode = match std::fs::metadata(&file) {
-            Ok(metadata) => metadata.permissions().mode(),
+            Ok(metadata) if metadata.is_file() => metadata.permissions().mode(),
+            Ok(_) => continue,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => return Err(io_error("cannot inspect the sqlite database")(error)),
         };

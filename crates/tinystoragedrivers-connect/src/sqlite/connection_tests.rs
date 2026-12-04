@@ -318,6 +318,17 @@ fn reopening_keeps_a_group_shared_database() {
     assert_eq!(mode(&path), 0o640);
 }
 
+#[cfg(unix)]
+#[test]
+fn opening_a_directory_fails_without_changing_its_mode() {
+    let directory = tempfile::tempdir().unwrap();
+    set_mode(directory.path(), 0o755);
+
+    assert!(Db::open(directory.path()).is_err());
+
+    assert_eq!(mode(directory.path()), 0o755);
+}
+
 fn block_on<F: Future>(future: F) -> F::Output {
     let mut context = Context::from_waker(Waker::noop());
     let mut future = Box::pin(future);
