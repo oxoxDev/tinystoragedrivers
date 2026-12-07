@@ -111,17 +111,20 @@ fn restrict_to_owner(path: &Path) -> Result<()> {
         };
         if mode & 0o007 != 0 {
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode & !0o007))
-                .map_err(|error| {
-                    let what = if error.kind() == std::io::ErrorKind::PermissionDenied {
-                        "cannot restrict the sqlite database permissions: the file is owned by another user"
-                    } else {
-                        "cannot restrict the sqlite database permissions"
-                    };
-                    io_error(what)(error)
-                })?;
+                .map_err(restrict_error)?;
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn restrict_error(error: std::io::Error) -> StorageError {
+    let what = if error.kind() == std::io::ErrorKind::PermissionDenied {
+        "cannot restrict the sqlite database permissions: the file is owned by another user"
+    } else {
+        "cannot restrict the sqlite database permissions"
+    };
+    io_error(what)(error)
 }
 
 /// Map a filesystem failure while preparing the database location.

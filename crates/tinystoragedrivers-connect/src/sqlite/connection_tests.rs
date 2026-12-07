@@ -363,6 +363,55 @@ fn reopening_drops_only_the_other_bits_of_a_group_shared_database() {
 
 #[cfg(unix)]
 #[test]
+fn restrict_errors_name_a_file_owned_by_another_user() {
+    let denied = restrict_error(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+    let other = restrict_error(std::io::Error::from(std::io::ErrorKind::Other));
+
+    assert!(denied.message().contains("owned by another user"));
+    assert!(!other.message().contains("owned by another user"));
+}
+
+#[cfg(unix)]
+#[test]
+fn restricting_in_a_missing_directory_fails_to_create_the_database() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("missing").join("storage.db");
+
+    let error = restrict_to_owner(&path).unwrap_err();
+
+    assert!(
+        error
+            .message()
+            .contains("cannot create the sqlite database")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_sidecar_that_cannot_be_inspected_fails_the_restriction() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("d".repeat(253));
+
+    let error = restrict_to_owner(&path).unwrap_err();
+
+    assert!(
+        error
+            .message()
+            .contains("cannot inspect the sqlite database")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn opening_fails_when_the_database_cannot_be_restricted() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("d".repeat(253));
+
+    assert!(Db::open(&path).is_err());
+}
+
+#[cfg(unix)]
+#[test]
 fn opening_a_directory_fails_without_changing_its_mode() {
     let directory = tempfile::tempdir().unwrap();
     set_mode(directory.path(), 0o755);
