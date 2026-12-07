@@ -6,8 +6,12 @@ import json
 import platform
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+from native_provenance import native_artifacts
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = "fd96bea95a07abe06eb6039d2f1b8669ed0d2d09"
@@ -137,7 +141,7 @@ def main():
         raise RuntimeError("coverage reports predate this execution")
     # rustc dep-info independently lists the source modules actually compiled by
     # this native instrumented test binary; a report cannot choose its own denominator.
-    depfiles = list((ROOT / "target/llvm-cov-target/debug/deps").glob("tinystoragedrivers_secrets-*.d"))
+    depfiles = native_artifacts(ROOT, "tinystoragedrivers_secrets-*.d")
     fresh = [p for p in depfiles if p.stat().st_mtime_ns >= provenance["started_ns"]]
     if not fresh:
         raise RuntimeError("missing fresh native rustc source inventory")

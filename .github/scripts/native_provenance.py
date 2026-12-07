@@ -22,6 +22,11 @@ def capture_provenance(root, evidence, binary=None):
     (evidence / "execution-provenance.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
+def native_artifacts(root, pattern, coverage=True):
+    base = root / "target/llvm-cov-target" if coverage else root / "target"
+    return list((base / "debug/deps").glob(pattern)) + list((base / "debug/build").glob("*/*/out/" + pattern))
+
+
 def profile_directory(root):
     """Use this checkout's coverage inventory; refuse empty or ambiguous paths."""
     root = Path(root).resolve()

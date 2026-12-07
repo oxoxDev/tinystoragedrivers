@@ -12,7 +12,7 @@ from pathlib import Path
 
 import sys
 sys.dont_write_bytecode = True
-from native_provenance import capture_provenance, profile_directory
+from native_provenance import capture_provenance, native_artifacts, profile_directory
 
 ROOT = Path(__file__).resolve().parents[2]
 TEST = "file::tests::a_key_reader_waits_for_an_in_progress_no_clobber_publication"
@@ -31,7 +31,7 @@ def main():
         env = {**os.environ, "TSD_KEY_RACE_FIXTURE": str(key)}
         binary = args.binary
         if binary is None:
-            binary = max((p for p in (ROOT / "target/llvm-cov-target/debug/deps").glob("tinystoragedrivers_secrets-*")
+            binary = max((p for p in native_artifacts(ROOT, "tinystoragedrivers_secrets-*")
                       if p.is_file() and os.access(p, os.X_OK) and "." not in p.name), key=lambda p: p.stat().st_mtime_ns)
         if args.binary is None:
             profile_env = subprocess.check_output(["cargo", "llvm-cov", "show-env"], cwd=ROOT, text=True)

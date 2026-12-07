@@ -18,7 +18,7 @@ import time
 
 sys.dont_write_bytecode = True
 
-from native_provenance import profile_directory
+from native_provenance import native_artifacts, profile_directory
 
 ROOT = Path(__file__).resolve().parents[2]
 RECEIPT_FIELDS = {"private_bus_owner", "default_collection_unlocked",
@@ -162,12 +162,11 @@ def main():
             print('{"native_probe_failed": true}')
             return 1
     coverage = "--coverage" in sys.argv
-    binaries = ROOT / ("target/llvm-cov-target/debug/deps" if coverage else "target/debug/deps")
     selected = os.environ.get("TSD_SECRET_SERVICE_PROBE")
     if selected:
         executable = Path(selected).resolve()
     else:
-        candidates = [p for p in binaries.glob("tinystoragedrivers_secrets-*")
+        candidates = [p for p in native_artifacts(ROOT, "tinystoragedrivers_secrets-*", coverage)
                       if p.is_file() and os.access(p, os.X_OK) and "." not in p.name]
         if not candidates:
             print("isolated_secret_service_admitted=false")
