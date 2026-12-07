@@ -11,7 +11,7 @@ from pathlib import Path
 
 import sys
 sys.dont_write_bytecode = True
-from native_provenance import capture_provenance, profile_directory
+from native_provenance import capture_provenance, native_artifacts, profile_directory
 
 ROOT = Path(__file__).resolve().parents[2]
 TEST = "file::tests::native_generic_publication_faults_preserve_or_report_the_published_bytes"
@@ -27,7 +27,7 @@ def main():
     evidence.mkdir(parents=True, exist_ok=False)
     binary = args.binary
     if binary is None:
-        binaries = [p for p in (ROOT / "target/llvm-cov-target/debug/deps").glob("tinystoragedrivers_secrets-*")
+        binaries = [p for p in native_artifacts(ROOT, "tinystoragedrivers_secrets-*")
                     if p.is_file() and os.access(p, os.X_OK) and "." not in p.name]
         binary = max(binaries, key=lambda p: p.stat().st_mtime_ns)
     capture_provenance(ROOT, evidence, binary)
