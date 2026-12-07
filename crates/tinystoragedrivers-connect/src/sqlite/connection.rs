@@ -83,7 +83,7 @@ fn normalize(path: &Path) -> Result<PathBuf> {
     Ok(joined.canonicalize().unwrap_or(joined))
 }
 
-/// Create the database file owner-only and remove other users' access from an
+/// Create the database file owner-only and remove the "other" permission bits from an
 /// existing database file and its WAL sidecars.
 #[cfg(unix)]
 fn restrict_to_owner(path: &Path) -> Result<()> {
@@ -110,8 +110,15 @@ fn restrict_to_owner(path: &Path) -> Result<()> {
             Err(error) => return Err(io_error("cannot inspect the sqlite database")(error)),
         };
         if mode & 0o007 != 0 {
-            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode & 0o700))
-                .map_err(io_error("cannot restrict the sqlite database permissions"))?;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode & !0o007))
+                .map_err(|error| {
+                    let what = if error.kind() == std::io::ErrorKind::PermissionDenied {
+                        "cannot restrict the sqlite database permissions: the file is owned by another user"
+                    } else {
+                        "cannot restrict the sqlite database permissions"
+                    };
+                    io_error(what)(error)
+                })?;
         }
     }
     Ok(())

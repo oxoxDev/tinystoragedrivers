@@ -301,7 +301,7 @@ fn reopening_narrows_a_database_readable_by_other_users() {
     write_probe(&db);
 
     for file in [&path, &wal, &shm] {
-        assert_eq!(mode(file), 0o600, "{}", file.display());
+        assert_eq!(mode(file), 0o640, "{}", file.display());
     }
 }
 
@@ -317,7 +317,7 @@ fn a_shared_open_connection_narrows_a_database_readable_by_other_users() {
     let second = Db::open(&path).unwrap();
 
     assert!(Arc::ptr_eq(&first, &second));
-    assert_eq!(mode(&path), 0o600);
+    assert_eq!(mode(&path), 0o640);
 }
 
 #[cfg(unix)]
@@ -346,6 +346,19 @@ fn reopening_keeps_a_group_shared_database() {
     write_probe(&Db::open(&path).unwrap());
 
     assert_eq!(mode(&path), 0o640);
+}
+
+#[cfg(unix)]
+#[test]
+fn reopening_drops_only_the_other_bits_of_a_group_shared_database() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("storage.db");
+    write_probe(&Db::open(&path).unwrap());
+    set_mode(&path, 0o664);
+
+    write_probe(&Db::open(&path).unwrap());
+
+    assert_eq!(mode(&path), 0o660);
 }
 
 #[cfg(unix)]
