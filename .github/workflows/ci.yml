@@ -29,8 +29,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.99.0
           components: clippy, llvm-tools-preview
       - uses: actions/setup-python@v7
         with:
@@ -141,8 +142,9 @@ jobs:
           # the token in git config.
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.99.0
           components: rustfmt, clippy
 
       - uses: taiki-e/install-action@v2
